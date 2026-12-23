@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+__pycache__/
+.pytest_cache/
+.venv/
+data/
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.claude/

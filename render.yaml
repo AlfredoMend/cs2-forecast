@@ -1,0 +1,22 @@
+# Render blueprint: one always-on service that runs the update loop and serves the API.
+# The database is external (Supabase, Neon or any PostgreSQL): set CS2_DATABASE_URL when Render asks for it.
+services:
+  - type: web
+    name: cs2-forecast-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: standard # needs 2 GB: retraining peaks near 800 MB. Free instances also sleep, which would stop the updates.
+    numInstances: 1 # the update loop must run once, not in parallel
+    healthCheckPath: /api/v1/status
+    envVars:
+      - key: CS2_RUN_SCHEDULER
+        value: "true"
+      - key: CS2_DATABASE_URL
+        sync: false
+      - key: CS2_PANDASCORE_TOKEN
+        sync: false
+      - key: CS2_CORS_ORIGINS
+        sync: false
+      - key: CS2_ADMIN_TOKEN
+        generateValue: true

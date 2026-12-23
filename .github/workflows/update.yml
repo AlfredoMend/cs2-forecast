@@ -1,0 +1,100 @@
+name: Update predictions and publish the site
+
+on:
+  schedule:
+    - cron: "7,37 * * * *" # twice an hour; GitHub may start scheduled runs late when it is busy
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".github/workflows/update.yml"]
+
+concurrency: # one run at a time, never cancelled half-way
+  group: update
+  cancel-in-progress: false
+
+permissions:
+  contents: write # database copies in a draft release, daily record commit
+  pages: write
+  id-token: write
+
+env:
+  CS2_REFRESH_MINUTES: "30"
+  CS2_PANDASCORE_TOKEN: ${{ secrets.CS2_PANDASCORE_TOKEN }} # optional
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -q -r backend/requirements.txt
+
+      - name: Restore the database
+        id: restore
+        run: scripts/state.sh restore
+      - name: Reuse downloaded history files
+        uses: actions/cache@v6
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Collect, train if due, score and predict
+        id: cycle
+        run: python -m cs2ml.cli cycle --export "$RUNNER_TEMP/data-files"
+        working-directory: backend
+
+      - name: Save the database
+        if: always() && steps.restore.outcome == 'success' && steps.cycle.outcome != 'skipped'
+        run: scripts/state.sh save
+
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Reuse the built site when its code has not changed
+        id: site
+        uses: actions/cache@v6
+        with:
+          path: frontend/out
+          key: site-${{ hashFiles('frontend/**') }}-${{ steps.pages.outputs.base_path }}
+      - uses: actions/setup-node@v7
+        if: steps.site.outputs.cache-hit != 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the site
+        if: steps.site.outputs.cache-hit != 'true'
+        run: npm ci && npm run build
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Assemble
+        run: rm -rf "$RUNNER_TEMP/site" && cp -R frontend/out "$RUNNER_TEMP/site" && cp -R "$RUNNER_TEMP/data-files" "$RUNNER_TEMP/site/data-files"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      # A dated, public track record. The daily commit also counts as activity, so GitHub keeps the schedule running.
+      - name: Commit the prediction record once a day
+        if: github.ref == 'refs/heads/main'
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits?path=record/predictions.csv&per_page=1" -q '.[0].commit.committer.date // "1970-01-01T00:00:00Z"')
+          if (( $(date +%s) - $(date -d "$last" +%s) < 20 * 3600 )); then echo "Already recorded today"; exit 0; fi
+          (cd backend && python -m cs2ml.cli record ../record/predictions.csv)
+          git add record/predictions.csv
+          git diff --cached --quiet && { echo "Nothing new"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Record predictions up to $(date -u +%F)"
+          git pull -q --rebase && git push -q

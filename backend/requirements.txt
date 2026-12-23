@@ -1,0 +1,15 @@
+# Exact versions this project was tested with (Python 3.12).
+catboost==1.2.10
+fastapi==0.168.4
+httpx==0.29.0
+joblib==1.6.0
+lightgbm==4.7.0
+numpy==2.5.5
+pandas==3.1.2
+psycopg[binary]==3.3.10
+pydantic-settings==2.16.4
+scikit-learn==1.10.0
+SQLAlchemy==2.1.10
+uvicorn==0.58.0
+xgboost==3.5.0; sys_platform != "linux" or platform_machine != "x86_64"
+xgboost-cpu==3.5.0; sys_platform == "linux" and platform_machine == "x86_64"

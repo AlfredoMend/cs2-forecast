@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ground: #0b0d0c;
+  --color-panel: #141817;
+  --color-raised: #1b201e;
+  --color-line: #262d2a;
+  --color-ink: #e9eeeb;
+  --color-soft: #a9b4af;
+  --color-dim: #7f8b86;
+  --color-mark: #25a56d;
+  --color-accent: #4fd69a;
+  --color-rest: #46514c;
+  --color-warn: #e3a93c;
+  --color-bad: #e06a5f;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-condensed);
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-ground);
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Let wide tables scroll inside their panel instead of widening the page on phones. */
+.grid > * {
+  min-width: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
