@@ -3,6 +3,9 @@ import type { Match, Prediction, Side } from "./types";
 export const pct = (x: number | null | undefined, digits = 1) => (x == null ? "n/a" : `${(x * 100).toFixed(digits)}%`);
 export const num = (x: number | null | undefined, digits = 2) => (x == null ? "n/a" : x.toFixed(digits));
 
+export const signed = (x: number | null | undefined, digits = 1) => (x == null ? "n/a" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(digits)}%`);
+export const cents = (x: number) => `${Number((x * 100).toFixed(1))}¢`;
+
 /** Two one-decimal percentages that always add up to exactly 100. */
 export function split(p: Prediction): Record<Side, string> {
   const a = Math.round((p.prob_a ?? 0.5) * 1000) / 10;

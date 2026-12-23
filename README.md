@@ -16,7 +16,7 @@ Measured on 1,912 matches from October 24 to December 22, 2026 that the model ha
 | Plain Elo rating | 62.4% | 0.645 | 0.227 |
 | **This model** | **63.9%** | **0.635** | **0.222** |
 
-The gain over Elo is real but small. Betting markets still predict these matches clearly better: on 585 matches with a market price, their log loss was 0.614 and the model's 0.650. Details and limits are in [docs/MODEL.md](docs/MODEL.md).
+The gain over Elo is real but small. Betting markets still predict these matches clearly better: on 2,777 matches with a market price, their log loss was 0.606 and the model's 0.624. Buying every side the model called good value would have lost about 6%. Details and limits are in [docs/MODEL.md](docs/MODEL.md).
 
 ## Quick start
 
@@ -53,6 +53,7 @@ Run these from `backend/` with `.venv/bin/python -m cs2ml.cli`:
 | `train` | Compares all models and activates the winner as a new version. |
 | `history --force` | Rebuilds the merged match history from the downloaded files. |
 | `record FILE` | Writes every published prediction to a CSV file. |
+| `market-backtest` | Tests the model's positive expected value picks against real Polymarket prices of the last 90 days and updates the numbers on the Market page. |
 | `init-db` | Creates the tables and the triggers that make predictions append-only. |
 
 ## Configuration

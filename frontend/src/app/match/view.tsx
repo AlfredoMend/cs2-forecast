@@ -6,7 +6,8 @@ import { Timeline } from "@/components/charts";
 import { StatusText } from "@/components/match-card";
 import { Banner, Confidence, LoadState, Outcome, Panel, ProbabilityBar, Table, TeamLogo } from "@/components/ui";
 import { useData, useNow } from "@/lib/api";
-import { ago, date, eventLine, MODEL_NAMES, num, pct, split, stamp } from "@/lib/format";
+import { ago, cents, date, eventLine, MODEL_NAMES, num, pct, signed, split, stamp } from "@/lib/format";
+import { isOpen, isThin, useLivePrices, values } from "@/lib/market";
 import type { Analysis, MatchDetail, PlayerRow, Prediction, RosterMove, Side, Team, TeamBlock } from "@/lib/types";
 
 export function MatchView() {
@@ -33,6 +34,7 @@ function Detail({ m }: { m: MatchDetail }) {
           <Trust m={m} p={p} />
         </div>
       )}
+      {p && m.market && isOpen(m, now) && <Market m={m} p={p} now={now} />}
       {x && <Comparison m={m} x={x} />}
       {x && <Maps m={m} x={x} />}
       {x && (
@@ -46,6 +48,26 @@ function Detail({ m }: { m: MatchDetail }) {
       {x && <Meetings m={m} x={x} />}
       {m.snapshots.length > 0 && <Record m={m} />}
     </div>
+  );
+}
+
+function Market({ m, p, now }: { m: MatchDetail; p: Prediction; now: number }) {
+  const { priceOf, failed } = useLivePrices([m]);
+  const q = priceOf(m);
+  const v = q && values(p.prob_a!, q);
+  return (
+    <Panel title="Against the market" note={<>Expected value assumes the model is right. In <Link href="/market/" className="text-ink underline underline-offset-2">a test on 90 days of real prices</Link>, picks with a positive value lost money.</>}>
+      {v ? (
+        <>
+          <Table wrap label="Model against market price" head={["To win", "Model", "Buy price", "Breaks even at", "Expected value"]}
+            rows={[v.a, v.b].map((s) => [(s.side === "a" ? m.team_a : m.team_b).name, pct(s.prob), cents(s.price), pct(s.cost), signed(s.ev)])} />
+          <p className={`mt-3 text-sm ${failed ? "text-warn" : "text-soft"}`}>
+            {failed ? "Live price unavailable, showing the stored one. " : ""}<a href={`https://polymarket.com/event/${m.market!.slug}`} className="underline underline-offset-2 hover:text-ink">Polymarket</a> price
+            checked {ago(q!.as_of, now)}, fee included in the break-even point.{isThin(q!) ? " Thin market: little can be bought at this price." : ""}
+          </p>
+        </>
+      ) : <p className="text-soft">This market is not taking orders right now.</p>}
+    </Panel>
   );
 }
 

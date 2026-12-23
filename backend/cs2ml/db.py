@@ -172,6 +172,19 @@ class Fixture(Base):
     updated_at: Mapped[datetime]
 
 
+class Quote(Base):
+    """Last market price seen before a match started. Stops changing at the start, so it can be compared with the result."""
+    __tablename__ = "market_quotes"
+    fixture_id: Mapped[int] = mapped_column(ForeignKey("fixtures.id", ondelete="CASCADE"), primary_key=True)
+    market_id: Mapped[str] = mapped_column(String(40))
+    slug: Mapped[str] = mapped_column(String(200))
+    bid: Mapped[float]  # for team A; team B costs 1 - bid
+    ask: Mapped[float]
+    fee_rate: Mapped[float]
+    liquidity: Mapped[float]
+    quoted_at: Mapped[datetime]
+
+
 class ModelVersion(Base):
     __tablename__ = "model_versions"
     version: Mapped[str] = mapped_column(String(60), primary_key=True)

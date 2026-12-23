@@ -5,7 +5,7 @@ import argparse
 import json
 import logging
 
-from . import db, export, ingest, jobs, predict, train
+from . import db, export, ingest, jobs, market_backtest, predict, train
 
 
 def main() -> None:
@@ -23,6 +23,7 @@ def main() -> None:
     e.add_argument("dir")
     r = sub.add_parser("record", help="write every published prediction to a CSV file")
     r.add_argument("file")
+    sub.add_parser("market-backtest", help="test the model's positive-value picks against real past prices (takes a few minutes)")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -32,7 +33,7 @@ def main() -> None:
     out = {"init-db": lambda: "database ready", "cycle": lambda: jobs.cycle(getattr(a, "export", None)),
            "train": lambda: jobs.run("train", train.train, 1), "history": lambda: jobs.run("history", lambda: ingest.refresh_history(force=a.force)),
            "predict": lambda: [jobs.run("settle", predict.settle), jobs.run("predict", predict.run_predictions)],
-           "record": lambda: export.record(a.file), "export": lambda: jobs.run("export", lambda: export.write(a.dir))}[a.cmd]()
+           "market-backtest": market_backtest.run, "record": lambda: export.record(a.file), "export": lambda: jobs.run("export", lambda: export.write(a.dir))}[a.cmd]()
     print(json.dumps(out, indent=2, default=str))
     failed = out is None or (isinstance(out, dict) and "skipped" not in out and a.cmd == "cycle" and out.get("predict") is None)
     if failed:

@@ -98,6 +98,17 @@ export interface Prediction {
   analysis?: Analysis;
 }
 
+/** Best prices for team A winning, from 0 to 1. */
+export interface MarketPrice {
+  id: string;
+  slug: string;
+  bid: number;
+  ask: number;
+  fee_rate: number;
+  liquidity: number;
+  as_of: string;
+}
+
 export interface Match {
   id: number;
   start: string;
@@ -114,6 +125,7 @@ export interface Match {
   map_scores: [number, number][] | null;
   winner: Side | null;
   prediction: Prediction | null;
+  market: MarketPrice | null;
 }
 
 export interface Slate {
@@ -238,4 +250,29 @@ export interface Status {
   jobs: Record<string, { status: string; started_at: string; finished_at: string | null; last_success_at: string | null; error: string | null }>;
   counts: Record<string, number>;
   roster_changes: (RosterMove & { team: string })[];
+}
+
+export interface BetRecord {
+  rule: string;
+  n: number;
+  expected: number | null;
+  actual: number | null;
+  low: number | null;
+  high: number | null;
+}
+
+export interface MarketRecord {
+  generated_at: string;
+  live: { matches: number; since: string | null; rows: BetRecord[] };
+  backtest: {
+    measured_on: string;
+    from: string;
+    to: string;
+    matches: number;
+    fee_rate: number;
+    half_spread: number;
+    model: Metrics;
+    market: Metrics;
+    rows: BetRecord[];
+  } | null;
 }

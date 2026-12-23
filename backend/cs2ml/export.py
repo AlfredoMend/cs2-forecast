@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import db, views
+from . import db, market, views
 
 
 def _write(path: Path, payload: dict) -> None:
@@ -38,11 +38,12 @@ def record(path: str | Path) -> dict:
 def write(target: str | Path) -> dict:
     target = Path(target)
     with db.session_scope() as s:
-        for name, build in (("slate", views.slate), ("history", views.history), ("performance", views.performance), ("status", views.status)):
+        for name, build in (("slate", views.slate), ("history", views.history), ("performance", views.performance), ("status", views.status),
+                            ("market", market.view)):
             _write(target / f"{name}.json", build(s))
         recent = db.utcnow() - timedelta(days=30)
         ids = list(s.scalars(select(db.Prediction.fixture_id).join(db.Fixture).where(db.Fixture.start_ts > recent).distinct()))
         ids = sorted({*ids, *(m["id"] for m in views.slate(s)["matches"])})
         for i in ids:
             _write(target / "matches" / f"{i}.json", views.match_detail(s, i))
-    return {"files": 4 + len(ids)}
+    return {"files": 5 + len(ids)}

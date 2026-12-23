@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from dataclasses import asdict
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, insert, select, update
@@ -17,8 +18,8 @@ from .sources.polymarket import FeedMatch
 log = logging.getLogger(__name__)
 
 SOURCES = {
-    "polymarket": ("Polymarket public API", "https://docs.polymarket.com", "Public API, keyless; match metadata only",
-                   "Live schedule, status, map scores and results. Prices are kept as an outside benchmark, never as a model input."),
+    "polymarket": ("Polymarket public API", "https://docs.polymarket.com", "Public API, keyless",
+                   "Live schedule, status, map scores and results. Prices are shown next to the model, never used as a model input."),
     "pandascore": ("PandaScore", "https://developers.pandascore.co", "Free plan, API token required; credit \"Source: PandaScore\"",
                    "Optional second schedule and results feed, with current rosters and team logos."),
     "kaggle_history": ("CS2 Professional Esports Matches (ektarr, Kaggle)",
@@ -230,6 +231,12 @@ def upsert_fixtures(s: Session, feed: list[FeedMatch], aliases: Aliases) -> dict
             row.updated_at = now
             stats["changed"] += 1
             stats["rescheduled"] += "start_ts" in changed
+    s.flush()
+    quotes = {f.uid: f.quote for f in feed if f.quote and f.start_ts > now}
+    for part in _chunks(list(quotes), 500):
+        for i, uid in s.execute(select(db.Fixture.id, db.Fixture.uid).where(db.Fixture.uid.in_(part), db.Fixture.status == "scheduled")).all():
+            s.merge(db.Quote(fixture_id=i, quoted_at=now, **asdict(quotes[uid])))
+            stats["quotes"] += 1
     s.flush()
     return dict(stats)
 

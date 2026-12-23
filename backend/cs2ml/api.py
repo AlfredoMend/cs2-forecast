@@ -11,7 +11,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from . import db, jobs, views
+from . import db, jobs, market, views
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -68,6 +68,11 @@ def history(limit: int = Query(500, ge=1, le=2000)):
 @app.get("/api/v1/performance")
 def performance():
     return _cached("performance", views.performance)
+
+
+@app.get("/api/v1/market")
+def model_vs_market():
+    return _cached("market", market.view)
 
 
 @app.get("/api/v1/status")

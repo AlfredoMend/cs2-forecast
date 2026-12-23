@@ -12,9 +12,9 @@ Checked on December 23, 2026. The site's Data page shows when each source was la
 | [Valve Regional Standings](https://github.com/ValveSoftware/counter-strike_regional_standings) | Official ranking, points, rosters, match lists | Published by Valve on GitHub without an explicit licence | Checked every 12 hours; published about monthly |
 | [PandaScore](https://developers.pandascore.co) (optional) | Second schedule and results feed, tournament tier, logos | Free plan with a token; requires the credit "Source: PandaScore" and restricts betting products | Every cycle, when a token is set |
 
-Market prices from Polymarket are stored only to compare the model with the market. They are never a model input.
+Prices from Polymarket are used only to compare the model with the market, never as a model input. The Market page and match pages read current prices directly from Polymarket in the visitor's browser; if that fails, they show the last stored price and say how old it is.
 
-PandaScore support is written and tested against sample responses, but not yet against the live service, because that needs a token. If you enable it, add "Source: PandaScore" to the site footer.
+PandaScore support is written and tested against sample responses, but not yet against the live service, because that needs a token. If you enable it, add "Source: PandaScore" to the site footer, and check first whether its limits on betting products allow the Market page.
 
 ## Looked at and not used
 

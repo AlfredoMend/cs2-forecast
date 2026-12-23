@@ -38,13 +38,15 @@ def _prediction(p: db.Prediction | None, full: bool = False) -> dict | None:
     return out
 
 
-def _card(f: db.Fixture, p: db.Prediction | None, full: bool = False) -> dict:
+def _card(f: db.Fixture, p: db.Prediction | None, full: bool = False, quote: db.Quote | None = None) -> dict:
     moved = f.original_start_ts is not None and abs(f.start_ts - f.original_start_ts) >= timedelta(minutes=30)
     return {"id": f.id, "start": _iso(f.start_ts), "rescheduled_from": _iso(f.original_start_ts) if moved else None, "status": f.status,
             "event": f.event, "stage": f.stage, "tier": TIERS.get(f.tier), "best_of": f.best_of, "team_a": {"name": f.team_a_name, "logo": f.logo_a},
             "team_b": {"name": f.team_b_name, "logo": f.logo_b}, "score_a": f.score_a, "score_b": f.score_b, "map_scores": f.map_scores,
             "winner": None if f.winner is None else "ab"[f.winner], "source": f.source, "updated_at": _iso(f.updated_at),
-            "prediction": _prediction(p, full)}
+            "prediction": _prediction(p, full),
+            "market": quote and {"id": quote.market_id, "slug": quote.slug, "bid": quote.bid, "ask": quote.ask, "fee_rate": quote.fee_rate,
+                                 "liquidity": round(quote.liquidity), "as_of": _iso(quote.quoted_at)}}
 
 
 def _final_predictions(s: Session, fixtures: list[db.Fixture]) -> dict[int, db.Prediction]:
@@ -65,11 +67,12 @@ def slate(s: Session) -> dict:
         db.Fixture.status.in_(("scheduled", "live", "postponed")), db.Fixture.start_ts > now - timedelta(hours=12),
         db.Fixture.start_ts < now + timedelta(hours=settings.lookahead_hours)).order_by(db.Fixture.start_ts, db.Fixture.id)))
     preds = _final_predictions(s, rows)
+    quotes = {q.fixture_id: q for q in s.scalars(select(db.Quote).where(db.Quote.fixture_id.in_([f.id for f in rows])))}
     feeds = [x.last_success_at for x in s.scalars(select(db.Source).where(db.Source.name.in_(("polymarket", "pandascore")))) if x.last_success_at]
     active = s.scalar(select(db.ModelVersion.version).where(db.ModelVersion.is_active))
     return {"generated_at": _iso(now), "schedule_as_of": _iso(max(feeds, default=None)), "history_as_of": _iso(s.scalar(
         select(func.max(db.Match.available_ts)))), "model_version": active, "refresh_minutes": settings.refresh_minutes,
-        "matches": [_card(f, preds.get(f.id)) for f in rows]}
+        "matches": [_card(f, preds.get(f.id), quote=quotes.get(f.id)) for f in rows]}
 
 
 def match_detail(s: Session, fixture_id: int) -> dict | None:
@@ -84,7 +87,7 @@ def match_detail(s: Session, fixture_id: int) -> dict | None:
     for side, key in (("a", f.team_a_key), ("b", f.team_b_key)):
         rows = s.scalars(select(db.RosterChange).where(db.RosterChange.team_id == keys.get(key)).order_by(db.RosterChange.effective_ts.desc()).limit(3))
         moves[side] = [{"date": _iso(r.effective_ts), "in": r.players_in, "out": r.players_out} for r in rows] if key in keys else []
-    return _card(f, final, full=True) | {
+    return _card(f, final, full=True, quote=s.get(db.Quote, f.id)) | {
         "roster_changes": moves,
         "snapshots": [{"created_at": _iso(p.created_at), "status": p.status, "prob_a": _r(p.prob_a), "low": _r(p.prob_a_low), "high": _r(p.prob_a_high),
                        "confidence": p.confidence, "trigger": p.trigger, "model_version": p.model_version, "reason": p.reason} for p in snaps],

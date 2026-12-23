@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   ["/", "Matches"],
+  ["/market/", "Market"],
   ["/results/", "Results"],
   ["/performance/", "Performance"],
   ["/data/", "Data"],
@@ -24,7 +25,7 @@ export function Header() {
         </Link>
         <nav aria-label="Main" className="-mb-px flex gap-5 overflow-x-auto text-sm font-medium">
           {LINKS.map(([href, label]) => {
-            const active = href === "/" ? path === "/" || path.startsWith("/match") : path.startsWith(href.slice(0, -1));
+            const active = href === "/" ? path === "/" || path.startsWith("/match/") : path.startsWith(href.slice(0, -1));
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
                 className={`flex h-10 items-center border-b-2 sm:h-14 ${active ? "border-mark text-ink" : "border-transparent text-soft hover:text-ink"}`}>

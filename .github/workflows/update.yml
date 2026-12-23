@@ -2,7 +2,7 @@ name: Update predictions and publish the site
 
 on:
   schedule:
-    - cron: "7,37 * * * *" # twice an hour; GitHub may start scheduled runs late when it is busy
+    - cron: "3,13,23,33,43,53 * * * *" # GitHub skips many scheduled runs, so ask more often than needed
   workflow_dispatch:
   push:
     branches: [main]
@@ -82,7 +82,7 @@ jobs:
           cp -R frontend/out "$RUNNER_TEMP/site"
           cp -R "$RUNNER_TEMP/data-files" "$RUNNER_TEMP/site/data-files"
           cd "$RUNNER_TEMP/site" # never replace the live site with an incomplete one
-          ls index.html {match,results,performance,data}/index.html data-files/{slate,history,performance,status}.json
+          ls index.html {match,market,results,performance,data}/index.html data-files/{slate,market,history,performance,status}.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site

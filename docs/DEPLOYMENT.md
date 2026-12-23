@@ -4,7 +4,7 @@ Two options. The first is free and needs only a GitHub account.
 
 ## A. GitHub Actions and GitHub Pages
 
-A scheduled workflow runs twice an hour, whether or not anyone visits the site. It restores the database, collects new data, scores finished matches, predicts coming ones and publishes the site.
+A scheduled workflow runs whether or not anyone visits the site. It is asked to start six times an hour, but GitHub skips many scheduled runs: on the first day only one started in ten hours. If you need reliable timing, use option B or start the workflow from an outside scheduler. It restores the database, collects new data, scores finished matches, predicts coming ones and publishes the site.
 
 1. Create a **public** repository and push this project to its `main` branch. Actions minutes are free for public repositories; a private one would use up its free allowance at this pace.
 2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
