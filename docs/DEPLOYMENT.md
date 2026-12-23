@@ -41,4 +41,4 @@ Run the update loop in one place only. Do not enable the GitHub schedule and the
 
 ## What has been tested
 
-The pipeline ran from an empty database on SQLite and on PostgreSQL 16, with the same model scores. The site was tested with the live API and as static files, also under a sub-path as on GitHub Pages. The script that stores the database was tested against a stand-in for the GitHub command line. The Docker image, the Render blueprint and the workflows themselves have not run yet, because that requires the accounts above.
+The pipeline ran from an empty database on SQLite and on PostgreSQL 16, with the same model scores. The site was tested with the live API and as static files, also under a sub-path as on GitHub Pages. Option A is live: the update workflow has collected data, stored the database, committed the record and published the site. The Docker image and the Render blueprint of option B have not run yet.

@@ -78,7 +78,11 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - name: Assemble
-        run: rm -rf "$RUNNER_TEMP/site" && cp -R frontend/out "$RUNNER_TEMP/site" && cp -R "$RUNNER_TEMP/data-files" "$RUNNER_TEMP/site/data-files"
+        run: |
+          cp -R frontend/out "$RUNNER_TEMP/site"
+          cp -R "$RUNNER_TEMP/data-files" "$RUNNER_TEMP/site/data-files"
+          cd "$RUNNER_TEMP/site" # never replace the live site with an incomplete one
+          ls index.html {match,results,performance,data}/index.html data-files/{slate,history,performance,status}.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site

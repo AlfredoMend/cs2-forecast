@@ -1,5 +1,7 @@
 # CS2 Forecast
 
+**Live site: https://alfredomend.github.io/cs2-forecast/**
+
 Win probabilities for upcoming professional Counter-Strike 2 matches. The app collects the schedule and results by itself, rates the teams, predicts each match before it starts, explains the prediction, and keeps a permanent record of how it did.
 
 No match, result or statistic is ever typed in by hand. When there is too little data about a team, the site says so and shows no prediction.
