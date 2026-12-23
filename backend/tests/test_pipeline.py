@@ -2,6 +2,7 @@
 import json
 from datetime import timedelta
 
+import joblib
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
@@ -203,3 +204,22 @@ def test_new_results_update_the_prediction(ready, history):
         store.sync_history(s, [*history, extra], [])
     assert predict.run_predictions()["stored"] == 1
     assert snapshots()[-1].trigger.startswith("New result for Squad05")
+
+
+def test_a_model_trained_on_other_inputs_is_not_used(ready):
+    assert predict.model_ready()
+    path = settings.model_dir / "test.joblib"
+    old = joblib.load(path)
+    old["predictor"].meta["features"] = ["d_elo"]
+    joblib.dump(old, path)
+    assert not predict.model_ready()
+
+
+def test_reasons_name_the_form_and_say_when_a_lineup_is_unknown():
+    a, b = {"lineup": ("x",), "roster": 40.0, "new_faces": 1}, {"lineup": None, "roster": 0.0, "new_faces": 0}
+    text = lambda x, y: predict._evidence_text("Current roster", x, y, "Alpha", "Bravo", {})  # noqa: E731
+    assert text(b, b) is None and "no recent published lineup for Bravo" in text(a, b) and "current Alpha players rate 1540" in text(b, a).replace("Bravo", "Alpha")
+    assert text(a, a) == "Rating of the five current players 1540 vs 1540; new players: 1 vs 1"
+    form = {"form": {"30d": {"n": 0, "wins": 0, "expected": 0.0}, "90d": {"n": 4, "wins": 3, "expected": 2.2}}}
+    assert predict._evidence_text("Recent form", form, form, "Alpha", "Bravo", {}) == \
+        "Last 90 days: Alpha 3 of 4 won (2.2 expected), Bravo 3 of 4 (2.2 expected)"

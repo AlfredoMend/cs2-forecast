@@ -65,7 +65,8 @@ function Record({ r }: { r: MarketRecord }) {
 
 function Ranking({ slate }: { slate: Slate }) {
   const now = useNow();
-  const open = slate.matches.filter((m) => isOpen(m, now) && m.prediction?.status === "ok");
+  const listed = slate.matches.filter((m) => isOpen(m, now));
+  const open = listed.filter((m) => m.prediction?.status === "ok");
   const { priceOf, failed } = useLivePrices(open);
   const priced = open.flatMap((m) => {
     const q = priceOf(m);
@@ -73,12 +74,14 @@ function Ranking({ slate }: { slate: Slate }) {
   }).sort((x, y) => y.v.ev - x.v.ev);
   const plus = priced.filter((x) => x.v.ev > 0);
   const rest = priced.filter((x) => x.v.ev <= 0);
+  const left = listed.filter((m) => m.market || m.prediction?.status === "ok").filter((m) => !priced.some((x) => x.m.id === m.id))
+    .map((m) => ({ m, why: m.prediction?.status === "ok" ? "The model has a prediction, but nobody offers a price right now" : m.prediction?.reason ?? "Not predicted yet" }));
   const oldest = priced.map((x) => x.q.as_of).sort()[0];
   return (
     <section aria-labelledby="ranking">
-      <h2 id="ranking" className="font-display text-2xl font-semibold">Highest expected value, according to the model</h2>
+      <h2 id="ranking" className="font-display text-2xl font-semibold">{plus.length > 1 ? `All ${plus.length} positive picks` : "Positive picks"}, according to the model</h2>
       <p className="mt-1 text-sm text-soft">
-        {priced.length} upcoming match{priced.length === 1 ? "" : "es"} with a prediction and an open market.{oldest ? ` Prices checked ${ago(oldest, now)}.` : ""}
+        Every match with a positive expected value is listed, highest first. {priced.length} upcoming match{priced.length === 1 ? " has" : "es have"} both a prediction and an open market.{oldest ? ` Prices checked ${ago(oldest, now)}.` : ""}
       </p>
       {failed && oldest && <div className="mt-3"><Banner>Live prices could not be loaded. These were checked {ago(oldest, now)}, and the expected values may no longer hold.</Banner></div>}
       {plus.length > 0 ? (
@@ -93,6 +96,18 @@ function Ranking({ slate }: { slate: Slate }) {
           <Table wrap label="Matches without a positive side" head={["Match", "Model", "Buy price", "Best expected value"]} rows={rest.map(({ m, v }) => [
             <Link key="m" href={`/match/?id=${m.id}`} className="underline-offset-2 hover:underline">{m.team_a.name} vs {m.team_b.name}</Link>,
             `${name(m, v)} ${pct(v.prob)}`, cents(v.price), signed(v.ev)])} />
+        </Panel>
+      )}
+      {left.length > 0 && (
+        <Panel className="mt-5" title="Left out" note="Without a sound prediction or a price there is no expected value to show.">
+          <ul className="divide-y divide-line/60 text-sm">
+            {left.map(({ m, why }) => (
+              <li key={m.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2">
+                <Link href={`/match/?id=${m.id}`} className="font-medium underline-offset-2 hover:underline">{m.team_a.name} vs {m.team_b.name}</Link>
+                <span className="text-soft">{why}</span>
+              </li>
+            ))}
+          </ul>
         </Panel>
       )}
     </section>
@@ -129,6 +144,7 @@ function Method() {
           A share pays $1 if the team wins. Its cost is the current buy price plus <a href={`${DOCS}/trading/fees`} className="underline underline-offset-2 hover:text-ink">Polymarket&apos;s
           fee</a>, currently 5% × price × (1 − price). Expected value is the model&apos;s win probability divided by that cost, minus one. Prices never influence the model.
         </p>
+        <p>Only match winner markets are covered. Polymarket also has markets on single maps, map totals and handicaps, but the model has not been tested on those.</p>
         <p>
           This is information about a model, not betting advice. Polymarket <a href={`${DOCS}/api-reference/geoblock`} className="underline underline-offset-2 hover:text-ink">does
           not accept new positions</a> from some countries, including the United States.

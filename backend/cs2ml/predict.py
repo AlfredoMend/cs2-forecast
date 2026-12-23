@@ -18,7 +18,7 @@ from .config import settings
 from .evaluation import category, losses
 from .features import Engine, replay
 from .merge import EXHIBITION
-from .models import D_COLS, expit, logit
+from .models import D_COLS, FEATURES, expit, logit
 from .train import GROUPS
 
 log = logging.getLogger(__name__)
@@ -40,10 +40,11 @@ def load_model(s) -> tuple[db.ModelVersion, dict] | None:
 
 
 def model_ready() -> bool:
-    """False when there is no model yet, or its file is gone or was written by incompatible library versions."""
+    """False when there is no model yet, it was trained on other inputs, or its file is gone or cannot be read."""
     try:
         with db.session_scope() as s:
-            return load_model(s) is not None
+            found = load_model(s)
+            return found is not None and found[1]["predictor"].meta.get("features") == FEATURES
     except Exception:  # noqa: BLE001 - whatever is wrong with the file, the cure is to train a new one
         log.exception("the active model cannot be loaded")
         return False
@@ -66,8 +67,13 @@ def _evidence_text(group: str, a: dict, b: dict, na: str, nb: str, ctx: dict) ->
     if group == "Opponent-adjusted strength":
         x, y = ctx["strength"]
         return f"Strength rating {x:.0f} for {na}, {y:.0f} for {nb}"
-    if group == "Recent form" and a["recent"] and b["recent"]:
-        return f"{na} won {a['w10']} of the last {a['n10']}, {nb} {b['w10']} of {b['n10']}"
+    if group == "Recent form":
+        parts = []
+        for days in ("30", "90"):
+            x, y = a["form"][days + "d"], b["form"][days + "d"]
+            if x["n"] or y["n"]:
+                parts.append(f"last {days} days: {na} {x['wins']} of {x['n']} won ({x['expected']:.1f} expected), {nb} {y['wins']} of {y['n']} ({y['expected']:.1f} expected)")
+        return "L" + "; ".join(parts)[1:] if parts else None
     if group == "Map pool" and ctx["maps"]:
         best = max(ctx["maps"], key=lambda r: r["prob_a"])
         worst = min(ctx["maps"], key=lambda r: r["prob_a"])
@@ -78,8 +84,14 @@ def _evidence_text(group: str, a: dict, b: dict, na: str, nb: str, ctx: dict) ->
         return f"Valve ranking #{a['vrs_rank']:.0f} vs #{b['vrs_rank']:.0f}"
     if group == "Schedule and rest":
         return f"Days since last match: {a['rest_days']:.0f} vs {b['rest_days']:.0f}; matches in 30 days: {a['load30']} vs {b['load30']}"
-    if group == "Roster stability":
-        return f"New players in the lineup: {a['new_faces']} vs {b['new_faces']}"
+    if group == "Current roster":
+        if not a["lineup"] and not b["lineup"]:
+            return None
+        if not a["lineup"] or not b["lineup"]:
+            known, other, v = (nb, na, b) if not a["lineup"] else (na, nb, a)
+            return f"The five current {known} players rate {1500 + v['roster']:.0f}; no recent published lineup for {other}, so it counts as average (1500)"
+        text = f"Rating of the five current players {1500 + a['roster']:.0f} vs {1500 + b['roster']:.0f}"
+        return text + (f"; new players: {a['new_faces']} vs {b['new_faces']}" if a["new_faces"] or b["new_faces"] else "")
     if group == "Head-to-head" and ctx["h2h"]["n"]:
         return f"{ctx['h2h']['n']} meetings in the last 18 months"
     return None
@@ -89,7 +101,12 @@ def _team_block(engine: Engine, key: str, view: dict, ts: float) -> dict:
     t = engine.teams[key]
     recs = [r for r in reversed(t.recs)][:10]
     lineup = view["lineup"]
-    seen = max((w for w, r in t.lineups if r == lineup), default=None) if lineup else None
+    played = {w for w, r in t.lineups if r == lineup} if lineup else set()
+    same = [r for r in t.recs if r.ts in played]
+
+    def form(rows):
+        return {"n": len(rows), "wins": sum(r.won for r in rows), "expected": _num(sum(r.exp for r in rows), 2)}
+
     players = []
     for k in lineup or ():
         st = engine.players.get(k)
@@ -106,11 +123,13 @@ def _team_block(engine: Engine, key: str, view: dict, ts: float) -> dict:
         "matches_known": t.n, "win_rate": _num(t.wins / t.n, 3) if t.n else None, "elo": round(t.elo), "glicko": round(t.rating),
         "strength": round(1500 + view["class"] * 0.65 + view["shape"] * 0.35), "vrs_rank": _num(view["vrs_rank"], 0),
         "vrs_points": _num(view["vrs_points"], 0), "vrs_as_of": _iso(t.vrs[0] - 86400) if t.vrs else None,
-        "form": {str(n): {"n": len(rows), "wins": sum(r.won for r in rows)} for n in (5, 10, 20) if (rows := list(t.recs)[-n:])},
+        "form": {"30d": form([r for r in t.recs if ts - r.ts <= 30 * 86400]), "90d": form([r for r in t.recs if ts - r.ts <= 90 * 86400]),
+                 "10": form(list(t.recs)[-10:])},
         "vs_top30": {"n": view["n_top"], "wins": sum(r.won for r in t.recs if r.opp_elo >= engine.top_elo and ts - r.ts < 270 * 86400)},
-        "opponent_strength": round(view["opp_strength"]), "trend": _num(view["trend"], 3), "consistency": _num(-view["consistency"], 3),
+        "opponent_strength": round(view["opp_strength"]), "consistency": _num(-view["consistency"], 3),
         "last_match": _iso(t.last_ts), "days_idle": _num(view["inactive_days"], 1), "matches_30d": view["load30"], "matches_7d": view["load7"],
-        "lineup": {"players": players, "seen": _iso(seen) if seen else None, "new_faces": view["new_faces"]} if lineup else None,
+        "lineup": {"players": players, "seen": _iso(max(played)) if played else None, "new_faces": view["new_faces"],
+                   "rating": round(1500 + view["roster"]), "together": form(same)} if lineup else None,
         "recent": [{"date": _iso(r.ts), "opponent": engine.teams[r.opp].name, "won": bool(r.won), "score": list(r.score) if r.score else None,
                     "best_of": r.bo, "event": r.event, "expected": _num(r.exp, 3)} for r in recs]}
 
@@ -164,7 +183,7 @@ def analyse(engine: Engine, bundle: dict, f: db.Fixture, now: datetime) -> dict:
     scale = z / total if total and 0.4 <= z / total <= 2.0 else 1.0
     ctx = {"strength": (a["strength"], b["strength"]), "maps": maps, "h2h": views["h2h"]}
     for v, blk in ((va, a), (vb, b)):
-        v["recent"], v["n10"], v["w10"] = blk["recent"], blk["form"]["10"]["n"], blk["form"]["10"]["wins"]
+        v["form"] = blk["form"]
     factors = []
     for g, c in sorted(parts.items(), key=lambda kv: -abs(kv[1])):
         effect = p - float(expit(z - c * scale))

@@ -7,7 +7,7 @@ import re
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from .names import MANUAL, player_key, team_key
 from .records import MapResult, PlayerLine, RawMatch
@@ -20,6 +20,8 @@ ATTACH_ONLY = {"kaggle_veto"}  # has no dates of its own, so it may enrich a mat
 # Valve dates follow US time: matches played 00:00-04:59 UTC carry the previous day's date. A match dated D can therefore
 # start as late as 05:00 UTC on D+1 and finish around 09:00.
 DATE_ONLY_LAG = timedelta(hours=34)
+FEEDS = ("kaggle_history", "polymarket", "pandascore")  # these report a match on their own, soon after it was played
+FIRST_VALVE = datetime(2024, 8, 6, tzinfo=timezone.utc)  # oldest snapshot in the archive; it lists many months at once
 
 
 @dataclass(slots=True)
@@ -45,12 +47,26 @@ class Merged:
     ids: dict[str, str] = field(default_factory=dict)
 
     @property
+    def valve_listed(self) -> datetime | None:
+        """When Valve published this match, or None if it never did or the archive does not go back far enough to tell.
+
+        Valve lists a match only once one of its teams is ranked, often weeks later, and being ranked depends on later
+        results. Using a listing before its real date would therefore leak the future.
+        """
+        if "valve_vrs" not in self.ids:
+            return None
+        day = datetime.strptime(self.ids["valve_vrs"].split(":")[0], "%Y_%m_%d").replace(tzinfo=timezone.utc)
+        return day + DAY if day > FIRST_VALVE else None
+
+    @property
     def available_ts(self) -> datetime:
-        return self.ts + (DURATION.get(self.best_of, DURATION[3]) if self.precise else DATE_ONLY_LAG)
+        done = self.ts + (DURATION.get(self.best_of, DURATION[3]) if self.precise else DATE_ONLY_LAG)
+        listed = None if any(k in self.ids for k in FEEDS) else self.valve_listed
+        return max(done, listed) if listed else done
 
     @property
     def uid(self) -> str:
-        for src in ("kaggle_history", "polymarket", "pandascore"):
+        for src in FEEDS:
             if src in self.ids:
                 return f"{src}:{self.ids[src]}"
         return "vrs:" + self.ids["valve_vrs"]
@@ -289,6 +305,8 @@ def content_hash(m: Merged) -> str:
     body = repr((m.key_a, m.key_b, m.ts, m.precise, m.winner, m.best_of, m.score_a, m.score_b, m.event, m.stage, m.tier, m.lan,
                  m.roster_a, m.roster_b, [(x.no, x.name, x.rounds_a, x.rounds_b, x.winner, x.picker) for x in m.maps],
                  [(p.side, p.nick, p.kills, p.deaths, p.adr, p.kast) for p in m.players], sorted(m.ids)))
+    if not any(k in m.ids for k in FEEDS):
+        body += str(m.available_ts)
     return hashlib.sha1(body.encode()).hexdigest()
 
 

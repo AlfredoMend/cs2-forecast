@@ -88,7 +88,7 @@ class TeamState:
     n: int = 0
     wins: int = 0
     last_ts: float = 0.0
-    recs: deque = field(default_factory=lambda: deque(maxlen=60))
+    recs: deque = field(default_factory=lambda: deque(maxlen=120))
     maps: dict = field(default_factory=dict)
     lineups: deque = field(default_factory=lambda: deque(maxlen=60))  # (ts, tuple of player keys)
     vrs: tuple | None = None  # (published ts, rank, points)
@@ -177,6 +177,65 @@ class SolvedRatings:
         return self.values[0][i] * 400, self.values[1][i] * 400, float(self.support[0][i]), float(self.support[1][i])
 
 
+class RosterRatings:
+    """Strength carried by the players on the roster rather than by the name of the team.
+
+    Every recent map margin is explained by the average effect of the five players on each side plus a small effect of
+    the team itself, solved together. When a player moves, their share of the strength moves with them at once, while
+    team ratings need many matches to notice. Lineups count only from the day they were published.
+    """
+    HALF_LIFE = 180.0
+    SHRINK_TEAM, SHRINK_PLAYER = 20.0, 0.15  # pull towards average, in units of matches
+    REFRESH = 3 * DAY
+
+    def __init__(self):
+        self.index: dict[tuple[str, str], int] = {}
+        self.rows: dict[str, tuple] = {}
+        self.values = np.zeros(0)
+        self.solved_at = -1e18
+
+    def put(self, uid: str, ts: float, sides, dominance: float, maps: int) -> None:
+        """`sides` is ((team, lineup), (team, lineup)) as known when the result came in."""
+        cols, vals = [], []
+        for (team, lineup), sign in zip(sides, (1.0, -1.0)):
+            cols.append(self.index.setdefault(("team", team), len(self.index)))
+            vals.append(sign)
+            for k in lineup or ():
+                cols.append(self.index.setdefault(("player", k), len(self.index)))
+                vals.append(sign / len(lineup))
+        self.rows[uid] = (ts, dominance - 0.5, math.sqrt(maps or 1.5), cols, vals, sides)
+
+    def publish(self, uid: str, lineups, dominance: float, maps: int) -> None:
+        """The lineups that really played are out. A side that was not published keeps the one assumed before."""
+        if uid in self.rows:
+            ts, sides = self.rows[uid][0], self.rows[uid][5]
+            self.put(uid, ts, tuple((team, new or old) for (team, old), new in zip(sides, lineups)), dominance, maps)
+
+    def solve(self, now: float, force: bool = False) -> None:
+        if not self.rows or (not force and now - self.solved_at < self.REFRESH):
+            return
+        self.solved_at, oldest = now, now - 4 * self.HALF_LIFE * DAY
+        self.rows = {u: r for u, r in self.rows.items() if r[0] > oldest}
+        rows, n = list(self.rows.values()), len(self.index)
+        if not rows:
+            return
+        ends = np.cumsum([0] + [len(r[3]) for r in rows])
+        X = sp.csr_matrix((np.concatenate([r[4] for r in rows]), np.concatenate([r[3] for r in rows]), ends), (len(rows), n))
+        w = np.array([r[2] for r in rows]) * 0.5 ** ((now - np.array([r[0] for r in rows])) / DAY / self.HALF_LIFE)
+        shrink = np.array([self.SHRINK_TEAM if kind == "team" else self.SHRINK_PLAYER for kind, _ in self.index])
+        weighted = X.multiply(w[:, None]).tocsr()
+        A, start = (weighted.T @ X + sp.diags(shrink)).tocsr(), np.zeros(n)
+        start[:len(self.values)] = self.values
+        self.values, _ = cg(A, weighted.T @ np.array([r[1] for r in rows]), x0=start, rtol=1e-4, maxiter=200, M=sp.diags(1 / A.diagonal()))
+
+    def get(self, team: str, lineup) -> float:
+        """400 points = one full map margin above an average roster. An unknown player or lineup counts as average."""
+        def value(kind, key):
+            i = self.index.get((kind, key), -1)
+            return float(self.values[i]) if 0 <= i < len(self.values) else 0.0
+        return 400 * (value("team", team) + (sum(value("player", k) for k in lineup) / len(lineup) if lineup else 0.0))
+
+
 class Engine:
     def __init__(self, params: EloParams | None = None):
         self.p = params or EloParams()
@@ -187,6 +246,7 @@ class Engine:
         self.map_seen: deque = deque(maxlen=1500)  # (ts, map) of recent maps: defines the active pool
         self._since_top = 0
         self.solved = SolvedRatings()
+        self.rosters = RosterRatings()
 
     # ---- state access -------------------------------------------------------------------------------------------
 
@@ -224,9 +284,9 @@ class Engine:
         mult = p.bo1 if m.best_of == 1 else (p.sweep if score and min(score) == 0 else 1.0)
         for t, o, s, e, d, sc in ((a, b, won, ea, diff, score),
                                   (b, a, 1 - won, 1 - ea, None if diff is None else -diff, score and (score[1], score[0]))):
-            t.recs.append(Rec(ts, o.key, s, e, o.elo, d, m.best_of, sc, m.event, m.uid))
-        self.h2h[tuple(sorted((a.key, b.key)))].append((ts, m.winner == (0 if a.key < b.key else 1), ea if a.key < b.key else 1 - ea,
-                                                        m.uid, [x for x in m.maps if x.name]))
+            insert_by_time(t.recs, Rec(ts, o.key, s, e, o.elo, d, m.best_of, sc, m.event, m.uid), key=lambda r: r.ts)
+        insert_by_time(self.h2h[tuple(sorted((a.key, b.key)))],
+                       (ts, m.winner == (0 if a.key < b.key else 1), ea if a.key < b.key else 1 - ea, m.uid, [x for x in m.maps if x.name]))
         # Glicko-1 with rating deviation growing during inactivity
         pre = []
         for t in (a, b):
@@ -243,6 +303,7 @@ class Engine:
         ef, es, em = win_prob(a.fast - b.fast), win_prob(a.slow - b.slow), win_prob((a.margin - b.margin) * 0.8)
         dominance = _dominance(m)
         self.solved.add(a.key, b.key, ts, dominance, len(m.maps))
+        self.rosters.put(m.uid, ts, ((a.key, self.lineup(a, ts)), (b.key, self.lineup(b, ts))), dominance, len(m.maps))
         for t, sign in ((a, 1), (b, -1)):
             boost = 1 + p.k_new * math.exp(-t.n / p.new_decay)
             t.fast += sign * p.k_fast * mult * (won - ef)
@@ -277,7 +338,7 @@ class Engine:
                 st.offset = st.offset * self.p.map_decay + sign * self.p.k_map * (s - e)
                 st.n, st.wins, st.picks = st.n * 0.97 + 1, st.wins * 0.97 + win, st.picks * 0.97 + (x.picker == side)
                 st.total, st.total_wins = st.total + 1, st.total_wins + win
-                st.recent.append((ts, win, (x.rounds_a, x.rounds_b) if side == 0 else (x.rounds_b, x.rounds_a), m.uid))
+                insert_by_time(st.recent, (ts, win, (x.rounds_a, x.rounds_b) if side == 0 else (x.rounds_b, x.rounds_a), m.uid))
 
     def learn_details(self, m: Merged) -> None:
         """Lineups and player statistics, once the detailed feeds have published them."""
@@ -295,8 +356,9 @@ class Engine:
                         self.players[k] = PlayerState(nick, base)
                     self.players[k].nick = nick
                 if len(keys) >= 4:
-                    bisect_append(t.lineups, (ts, keys))
+                    insert_by_time(t.lineups, (ts, keys))
             rosters.append(keys)
+        self.rosters.publish(m.uid, [r if r and len(r) >= 4 else None for r in rosters], _dominance(m), len(m.maps))
         self._learn_players(a, b, m, ts, *rosters)
         for line in m.players:
             r = player_rating(line.kills, line.deaths, line.assists, line.adr, line.kast, line.rounds)
@@ -334,17 +396,13 @@ class Engine:
         def last(n):
             return list(recs)[-n:]
 
-        def rate(rows, prior=3.0):
-            return (sum(r.won for r in rows) + prior * 0.5) / (len(rows) + prior)
+        def within(days):
+            return [r for r in recs if ts - r.ts <= days * DAY]
 
-        def resid(rows, half_life=None, prior=4.0):
-            if half_life is None:
-                return sum(r.won - r.exp for r in rows) / (len(rows) + prior)
-            w = [0.5 ** ((ts - r.ts) / DAY / half_life) for r in rows]
-            return sum(x * (r.won - r.exp) for x, r in zip(w, rows)) / (sum(w) + prior)
+        def beyond(rows, prior=5.0):  # wins above what the ratings expected against those opponents
+            return sum(r.won - r.exp for r in rows) / (len(rows) + prior)
 
-        rounds = [(0.5 ** ((ts - r.ts) / DAY / 60), r.round_diff) for r in recs if r.round_diff is not None]
-        rows20, rows10, rows5 = last(20), last(10), last(5)
+        rows20, rows10, month, quarter = last(20), last(10), within(30), within(90)
         res20 = [r.won - r.exp for r in rows20]
         mean20 = sum(res20) / len(res20) if res20 else 0.0
         top = [r for r in recs if r.opp_elo >= self.top_elo and ts - r.ts < 270 * DAY]
@@ -352,14 +410,12 @@ class Engine:
         out = {
             "elo": t.elo, "elo_fast": t.fast, "elo_slow": t.slow, "margin_elo": t.margin, "glicko": t.rating, "rd": min(350.0, math.sqrt(t.rd ** 2 + 180.0 * max(0.0, days))) if t.last_ts else 350.0,
             "n": t.n, "win_rate": (t.wins + 2.5) / (t.n + 5),
-            "form5": rate(rows5), "form10": rate(rows10), "form20": rate(rows20),
-            "resid10": resid(rows10), "resid_ew": resid(recs, 45.0), "trend": resid(rows5) - resid(rows20),
+            "beyond30": beyond(month), "beyond90": beyond(quarter),
             "consistency": -math.sqrt(sum((x - mean20) ** 2 for x in res20) / len(res20)) if len(res20) >= 5 else -0.45,
             "opp_strength": sum(r.opp_elo for r in rows10) / len(rows10) if rows10 else self.p.start,
-            "round_ew": sum(w * d for w, d in rounds) / (sum(w for w, _ in rounds) + 2.0) if rounds else 0.0,
             "vs_top": (sum(r.won - r.exp for r in top)) / (len(top) + 5), "n_top": len(top),
             "inactive_days": min(days, 120.0), "rest_days": min(days, 21.0),
-            "load7": sum(1 for r in recs if ts - r.ts < 7 * DAY), "load30": sum(1 for r in recs if ts - r.ts < 30 * DAY),
+            "load7": sum(1 for r in recs if ts - r.ts < 7 * DAY), "load30": len(month),
             "vrs_points": t.vrs[2] if t.vrs and ts - t.vrs[0] < 100 * DAY else math.nan,
             "vrs_rank": t.vrs[1] if t.vrs and ts - t.vrs[0] < 100 * DAY else math.nan,
         }
@@ -389,7 +445,7 @@ class Engine:
             past = [(w, set(r)) for w, r in t.lineups if ts - w < 240 * DAY]
             core = sum(1 for _, r in past if len(line & r) >= 5 or line == r)
             new_faces = sum(1 for k in lineup if sum(1 for _, r in past if k in r) < 4) if len(past) >= 4 else 0
-        out |= {"together": math.log1p(core), "new_faces": new_faces}
+        out |= {"together": math.log1p(core), "new_faces": new_faces, "roster": self.rosters.get(key, lineup)}
         out["lineup"] = lineup
         return out
 
@@ -453,9 +509,9 @@ class Engine:
         return f, {"a": va, "b": vb, "h2h": h}
 
 
-DIFFS = ["shape", "class", "elo", "elo_fast", "elo_slow", "margin_elo", "glicko", "player_elo", "win_rate", "form5", "form10", "form20", "resid10", "resid_ew", "trend", "consistency",
-         "opp_strength", "round_ew", "vs_top", "inactive_days", "rest_days", "load7", "load30", "vrs_points", "p_rating", "p_star",
-         "p_weak", "p_form", "p_adr", "p_kast", "together", "new_faces", "rd"]
+DIFFS = ["shape", "class", "elo", "elo_fast", "elo_slow", "margin_elo", "glicko", "player_elo", "win_rate", "beyond30", "beyond90",
+         "opp_strength", "vs_top", "inactive_days", "rest_days", "load7", "load30", "vrs_points", "p_rating", "p_star",
+         "p_weak", "p_form", "p_adr", "p_kast", "roster", "together", "new_faces", "rd"]
 
 
 def _norm(xs):
@@ -471,23 +527,25 @@ def _best_of(ps: list[float]) -> float:
     return sum(dist[len(ps) // 2 + 1:])
 
 
-def bisect_append(q: deque, item) -> None:
-    """Append while keeping time order; details can arrive out of order."""
-    if not q or q[-1][0] <= item[0]:
+def insert_by_time(q: deque | list, item, key=lambda x: x[0]) -> None:
+    """Append while keeping time order: some results and lineups are published weeks after newer ones."""
+    if not q or key(q[-1]) <= key(item):
         q.append(item)
         return
     rows = list(q)
-    bisect.insort(rows, item)
+    bisect.insort(rows, item, key=key)
     q.clear()
     q.extend(rows)
 
 
 def detail_ts(m: Merged, snapshots: list[datetime]) -> datetime:
-    """When this match's lineup became public: with the history feed, else with the next Valve snapshot."""
+    """When this match's lineup became public: with the history feed, else with the Valve snapshot that listed it."""
     options = []
     if "kaggle_history" in m.ids:
         options.append(m.ts + DETAIL_LAG)
-    if "valve_vrs" in m.ids:
+    if m.valve_listed:
+        options.append(m.valve_listed)
+    elif "valve_vrs" in m.ids:  # listed in the oldest snapshot of the archive: assume the usual monthly rhythm
         i = bisect.bisect_right(snapshots, m.ts)
         options.append(snapshots[i] + timedelta(days=1) if i < len(snapshots) else m.ts + timedelta(days=35))
     return max(m.available_ts, min(options)) if options else m.available_ts
@@ -541,7 +599,9 @@ def replay(matches: list[Merged], rankings: list[dict], params: EloParams | None
         for m in sorted(matches, key=lambda m: m.ts):
             drain(m.ts)
             engine.solved.solve(m.ts.timestamp())
+            engine.rosters.solve(m.ts.timestamp())
             on_match(engine, m)
     drain(until)
-    engine.solved.solve((until or max(m.available_ts for m in matches)).timestamp(), force=True)
+    for ratings in (engine.solved, engine.rosters):
+        ratings.solve((until or max(m.available_ts for m in matches)).timestamp(), force=True)
     return engine

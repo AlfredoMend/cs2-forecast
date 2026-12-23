@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -55,11 +56,15 @@ def last_prices(tokens: dict[str, tuple[str, int]]) -> dict[str, float]:
     def ask(item):
         uid, (token, start) = item
         at = start - 60
-        try:
-            r = client.get(PRICES, params={"token_id": token, "as_of": at})
-            r.raise_for_status()
-        except httpx.HTTPError as e:
-            return uid, None, type(e).__name__
+        for wait in (5, 15, 45, None):  # the service slows down heavy users for a while
+            try:
+                r = client.get(PRICES, params={"token_id": token, "as_of": at})
+                r.raise_for_status()
+                break
+            except httpx.HTTPError as e:
+                if wait is None:
+                    return uid, None, type(e).__name__
+                time.sleep(wait)
         rows = [x for x in r.json().get("data", []) if at - 7200 <= x["timestamp"] <= at + 1]
         return uid, rows[-1]["price"] if rows else None, None
 

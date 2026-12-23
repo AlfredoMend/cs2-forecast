@@ -34,6 +34,13 @@ export interface RecentMatch {
   expected: number;
 }
 
+export interface Form {
+  n: number;
+  wins: number;
+  /** Wins the ratings expected against the same opponents. Missing in older versions. */
+  expected?: number;
+}
+
 export interface TeamBlock {
   matches_known: number;
   win_rate: number | null;
@@ -41,15 +48,15 @@ export interface TeamBlock {
   elo: number;
   vrs_rank: number | null;
   vrs_as_of: string | null;
-  form: Record<string, { n: number; wins: number }>;
+  form: Record<string, Form | undefined>;
   vs_top30: { n: number; wins: number };
   opponent_strength: number;
-  trend: number;
+  trend?: number;
   consistency: number;
   last_match: string;
   days_idle: number;
   matches_30d: number;
-  lineup: { players: PlayerRow[]; seen: string | null; new_faces: number } | null;
+  lineup: { players: PlayerRow[]; seen: string | null; new_faces: number; rating?: number; together?: Form } | null;
   recent: RecentMatch[];
 }
 

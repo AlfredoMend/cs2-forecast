@@ -8,15 +8,15 @@ No match, result or statistic is ever typed in by hand. When there is too little
 
 ## How good is it?
 
-Measured on 1,912 matches from October 24 to December 22, 2026 that the model had never seen:
+Measured on 1,857 matches from October 24 to December 23, 2026 that the model had never seen:
 
 | | Accuracy | Log loss (lower is better) | Brier score |
 |---|---|---|---|
 | Coin flip | 50.0% | 0.693 | 0.250 |
-| Plain Elo rating | 62.4% | 0.645 | 0.227 |
-| **This model** | **63.9%** | **0.635** | **0.222** |
+| Plain Elo rating | 61.9% | 0.645 | 0.227 |
+| **This model** | **63.8%** | **0.635** | **0.223** |
 
-The gain over Elo is real but small. Betting markets still predict these matches clearly better: on 2,777 matches with a market price, their log loss was 0.606 and the model's 0.624. Buying every side the model called good value would have lost about 6%. Details and limits are in [docs/MODEL.md](docs/MODEL.md).
+The gain over Elo is real but small. Betting markets still predict these matches clearly better: on 2,713 matches with a market price, their log loss was 0.607 and the model's 0.623. Buying every side the model called good value would have lost about 5%, with a 95% range from -11% to +1%. Details and limits are in [docs/MODEL.md](docs/MODEL.md).
 
 ## Quick start
 

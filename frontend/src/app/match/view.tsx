@@ -8,7 +8,7 @@ import { Banner, Confidence, LoadState, Outcome, Panel, ProbabilityBar, Table, T
 import { useData, useNow } from "@/lib/api";
 import { ago, cents, date, eventLine, MODEL_NAMES, num, pct, signed, split, stamp } from "@/lib/format";
 import { isOpen, isThin, useLivePrices, values } from "@/lib/market";
-import type { Analysis, MatchDetail, PlayerRow, Prediction, RosterMove, Side, Team, TeamBlock } from "@/lib/types";
+import type { Analysis, Form as FormCount, MatchDetail, PlayerRow, Prediction, RosterMove, Side, Team, TeamBlock } from "@/lib/types";
 
 export function MatchView() {
   const id = useSearchParams().get("id");
@@ -41,8 +41,8 @@ function Detail({ m }: { m: MatchDetail }) {
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <Form team={m.team_a} block={x.team_a} />
           <Form team={m.team_b} block={x.team_b} />
-          <Players team={m.team_a} block={x.team_a} moves={m.roster_changes.a} />
-          <Players team={m.team_b} block={x.team_b} moves={m.roster_changes.b} />
+          <Players team={m.team_a} block={x.team_a} moves={m.roster_changes.a} start={m.start} />
+          <Players team={m.team_b} block={x.team_b} moves={m.roster_changes.b} start={m.start} />
         </div>
       )}
       {x && <Meetings m={m} x={x} />}
@@ -173,21 +173,36 @@ const points = (x: number) => {
   return p === 0 ? "level" : `${p > 0 ? "+" : ""}${p} points`;
 };
 
-const share = (r: { n: number; wins: number } | undefined) => (r && r.n ? `${pct(r.wins / r.n, 0)} (${r.wins} of ${r.n})` : "none");
+const share = (r: { n: number; wins: number } | undefined) => r && (r.n ? `${pct(r.wins / r.n, 0)} (${r.wins} of ${r.n})` : "none");
+const won = (r: FormCount | undefined) => r && (r.n ? `${r.wins} of ${r.n}${r.expected == null ? "" : `, ${r.expected.toFixed(1)} expected`}` : "no matches");
+
+/** A measure that neither team has was not recorded in that version of the prediction, and is left out. */
+const MEASURES: [string, (t: TeamBlock) => React.ReactNode][] = [
+  ["Opponent-adjusted rating", (t) => Math.round(t.strength)],
+  ["Rating of the current five players", (t) => t.lineup?.rating ?? (t.form["30d"] && "no published lineup")],
+  ["Elo rating", (t) => Math.round(t.elo)],
+  ["Valve world ranking", (t) => (t.vrs_rank ? `#${t.vrs_rank}` : "unranked")],
+  ["Won in the last 30 days", (t) => won(t.form["30d"])],
+  ["Won in the last 90 days", (t) => won(t.form["90d"])],
+  ["Last 5", (t) => share(t.form["5"])],
+  ["Last 10", (t) => share(t.form["10"])],
+  ["Last 20", (t) => share(t.form["20"])],
+  ["Win rate, all known matches", (t) => pct(t.win_rate, 0)],
+  ["Against top-30 teams", (t) => share(t.vs_top30)],
+  ["Average opponent rating", (t) => Math.round(t.opponent_strength)],
+  ["Last 5 against last 20, versus expectation", (t) => t.trend != null && points(t.trend)],
+  ["Result swing (lower is steadier)", (t) => num(t.consistency)],
+  ["Matches in 30 days", (t) => !t.form["30d"] && t.matches_30d],
+  ["Last match", (t) => (t.days_idle < 1 ? "today" : `${Math.round(t.days_idle)} days ago`)],
+  ["Matches on record", (t) => t.matches_known],
+];
 
 function Comparison({ m, x }: { m: MatchDetail; x: Analysis }) {
-  const cells = (t: TeamBlock): React.ReactNode[] => [
-    Math.round(t.strength), Math.round(t.elo), t.vrs_rank ? `#${t.vrs_rank}` : "unranked", pct(t.win_rate, 0), share(t.form["5"]), share(t.form["10"]), share(t.form["20"]),
-    share(t.vs_top30), Math.round(t.opponent_strength), points(t.trend), num(t.consistency), t.matches_30d,
-    t.days_idle < 1 ? "today" : `${Math.round(t.days_idle)} days ago`, t.matches_known,
-  ];
-  const names = ["Opponent-adjusted rating", "Elo rating", "Valve world ranking", "Win rate, all known matches", "Last 5", "Last 10", "Last 20", "Against top-30 teams",
-    "Average opponent rating", "Last 5 against last 20, versus expectation", "Result swing (lower is steadier)", "Matches in 30 days", "Last match", "Matches on record"];
-  const a = cells(x.team_a);
-  const b = cells(x.team_b);
+  const has = (v: React.ReactNode) => v != null && v !== false;
+  const rows = MEASURES.map(([label, get]) => [label, get(x.team_a), get(x.team_b)] as const).filter(([, a, b]) => has(a) || has(b));
   return (
-    <Panel title="Team comparison">
-      <Table wrap label="Team comparison" head={["Measure", m.team_a.name, m.team_b.name]} rows={names.map((n, i) => [<span key={n} className="text-soft">{n}</span>, a[i], b[i]])} />
+    <Panel title="Team comparison" note={x.team_a.form["30d"] ? "Expected wins come from the ratings before each match, so beating weak teams counts for less." : undefined}>
+      <Table wrap label="Team comparison" head={["Measure", m.team_a.name, m.team_b.name]} rows={rows.map(([label, a, b]) => [<span key={label} className="text-soft">{label}</span>, a, b])} />
     </Panel>
   );
 }
@@ -226,13 +241,15 @@ function Form({ team, block }: { team: Team; block: TeamBlock }) {
   );
 }
 
-function Players({ team, block, moves }: { team: Team; block: TeamBlock; moves: RosterMove[] }) {
+function Players({ team, block, moves, start }: { team: Team; block: TeamBlock; moves: RosterMove[]; start: string }) {
   const l = block.lineup;
+  const age = l?.seen ? Math.round((Date.parse(start) - Date.parse(l.seen)) / 86_400_000) : null;
   const row = (r: PlayerRow) => [<b key="n" className="font-medium">{r.nick}</b>, num(r.rating), num(r.recent_rating), num(r.kd), r.adr == null ? "n/a" : r.adr.toFixed(0), r.kast == null ? "n/a" : pct(r.kast > 1 ? r.kast / 100 : r.kast, 0)];
   return (
     <Panel title={`${team.name}: players`}
-      note={l ? `Last confirmed lineup${l.seen ? `, seen ${date(l.seen)}` : ""}. The lineup for this match is not published in advance.` : undefined}>
-      {l ? <Table label={`${team.name} players`} head={["Player", "Rating est.", "Recent", "K/D", "ADR", "KAST"]} rows={l.players.map(row)} /> : <p className="text-sm text-soft">No confirmed lineup on record.</p>}
+      note={l ? `Last published lineup${l.seen ? `, from ${date(l.seen)}, ${age} day${age === 1 ? "" : "s"} before this match` : ""}. The lineup for this match itself is not published in advance, so a later change would be missing here.` : undefined}>
+      {l ? <Table label={`${team.name} players`} head={["Player", "Rating est.", "Recent", "K/D", "ADR", "KAST"]} rows={l.players.map(row)} /> : <p className="text-sm text-soft">None of the free sources published a lineup for this team in the last 120 days. The model rates it on team results only.</p>}
+      {l?.together && l.together.n > 0 && <p className="mt-3 text-sm">These five won {l.together.wins} of {l.together.n} recorded matches together, {(l.together.expected ?? 0).toFixed(1)} expected.{l.new_faces ? ` New to the lineup: ${l.new_faces}.` : ""}</p>}
       {moves.length > 0 && (
         <div className="mt-4 border-t border-line pt-3 text-sm">
           <h3 className="font-medium">Recent roster changes</h3>

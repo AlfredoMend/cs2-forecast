@@ -121,7 +121,7 @@ function Dashboard({ slate }: { slate: Slate }) {
             <Select label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)} options={Object.entries(SORTS)} />
           </div>
         </div>
-        {!slate.matches.length && <Panel className="mt-4"><p className="text-soft">The schedule feed lists no matches for the next three days.</p></Panel>}
+        {!slate.matches.length && <Panel className="mt-4"><p className="text-soft">The schedule feed lists no matches for the next seven days.</p></Panel>}
         {groups.map(([d, list]) => (
           <div key={d} className="mt-5">
             {d && <h3 className="mb-3 text-sm font-medium text-soft">{dayLabel(d, now)}</h3>}

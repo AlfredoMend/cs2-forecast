@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     retrain_days: int = 7
 
     # Slate
-    lookahead_hours: int = 72
+    lookahead_hours: int = 168
 
     # Prediction policy
     min_team_matches: int = 5  # fewer rated matches than this for either side -> no prediction

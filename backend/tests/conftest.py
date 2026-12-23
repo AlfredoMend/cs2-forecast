@@ -14,7 +14,7 @@ from cs2ml import db, train  # noqa: E402
 from cs2ml.config import settings  # noqa: E402
 from cs2ml.features import EloParams  # noqa: E402
 from cs2ml.merge import Merged  # noqa: E402
-from cs2ml.models import Explainer, Predictor, SymmetricLogit  # noqa: E402
+from cs2ml.models import FEATURES, Explainer, Predictor, SymmetricLogit  # noqa: E402
 from cs2ml.records import MapResult  # noqa: E402
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -56,7 +56,7 @@ def dataset(history):
 @pytest.fixture(scope="session")
 def bundle(dataset):
     y = dataset.y
-    predictor = Predictor("logistic_regression", {"logistic_regression": SymmetricLogit().fit(dataset, y)}, 1.0, Explainer().fit(dataset, y), {})
+    predictor = Predictor("logistic_regression", {"logistic_regression": SymmetricLogit().fit(dataset, y)}, 1.0, Explainer().fit(dataset, y), {"features": FEATURES})
     return {"predictor": predictor, "boots": [SymmetricLogit(ridge=r).fit(dataset, y) for r in (30.0, 50.0, 80.0)], "elo_params": EloParams()}
 
 

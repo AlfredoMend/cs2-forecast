@@ -2,65 +2,65 @@
  "measured_on": "2026-12-23",
  "from": "2026-09-26",
  "to": "2026-12-23",
- "matches": 2777,
+ "matches": 2713,
  "algorithm": "logistic_regression",
  "fee_rate": 0.05,
  "half_spread": 0.01,
  "model": {
-  "n": 2777,
-  "accuracy": 0.6503420957868203,
-  "log_loss": 0.6240986558422639,
-  "brier": 0.2177103264792134,
-  "auc": 0.7045737732744499,
-  "ece": 0.02143426179377464,
-  "mean_confidence": 0.643550443561288
+  "n": 2713,
+  "accuracy": 0.6520457058606709,
+  "log_loss": 0.623010813621899,
+  "brier": 0.21739068505028092,
+  "auc": 0.7054066175214857,
+  "ece": 0.02017027633074822,
+  "mean_confidence": 0.6476628854301943
  },
  "market": {
-  "n": 2777,
-  "accuracy": 0.658984515664386,
-  "log_loss": 0.6062716886440603,
-  "brier": 0.21031299756931943,
-  "auc": 0.7267282084212244,
-  "ece": 0.01513305725603171,
-  "mean_confidence": 0.6559364422038171
+  "n": 2713,
+  "accuracy": 0.6586804275709547,
+  "log_loss": 0.6069611837853047,
+  "brier": 0.21058456948028015,
+  "auc": 0.7259959385188433,
+  "ece": 0.014121267969037973,
+  "mean_confidence": 0.6562952451161076
  },
  "difference": {
-  "delta": 0.01782696719820356,
-  "low": 0.009919570460019471,
-  "high": 0.025787580451580583
+  "delta": 0.016049629836594265,
+  "low": 0.008027701415891287,
+  "high": 0.024567809925865488
  },
  "rows": [
   {
    "rule": "Every pick with positive expected value",
-   "n": 2213,
-   "expected": 0.2292,
-   "actual": -0.0636,
-   "low": -0.1202,
-   "high": -0.0063
+   "n": 2169,
+   "expected": 0.2202,
+   "actual": -0.0474,
+   "low": -0.1068,
+   "high": 0.0129
   },
   {
    "rule": "Expected value above 10%",
-   "n": 1304,
-   "expected": 0.3583,
-   "actual": -0.0679,
-   "low": -0.1471,
-   "high": 0.0192
+   "n": 1238,
+   "expected": 0.3525,
+   "actual": -0.0685,
+   "low": -0.154,
+   "high": 0.0264
   },
   {
    "rule": "Expected value above 20%",
-   "n": 803,
-   "expected": 0.4925,
-   "actual": -0.0998,
-   "low": -0.2035,
-   "high": 0.0084
+   "n": 772,
+   "expected": 0.4776,
+   "actual": -0.0711,
+   "low": -0.1798,
+   "high": 0.0442
   },
   {
    "rule": "Highest expected value of each day",
    "n": 89,
-   "expected": 1.1,
-   "actual": -0.248,
-   "low": -0.6045,
-   "high": 0.1571
+   "expected": 1.0401,
+   "actual": -0.22,
+   "low": -0.5855,
+   "high": 0.1926
   }
  ]
 }

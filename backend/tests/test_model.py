@@ -83,3 +83,34 @@ def test_metrics_do_not_depend_on_who_is_listed_first():
     assert all(a[k] == pytest.approx(b[k]) for k in a)
     same = compare(y, p, p, np.arange(400) // 10)
     assert same["delta"] == same["low"] == same["high"] == 0
+
+
+def test_form_counts_only_the_last_30_and_90_days(history):
+    ts = history[-1].ts + timedelta(days=1)
+    engine = replay(history, [])
+    v = engine.view("squad05", ts.timestamp())
+    for days in (30, 90):
+        won = [(m.key_a if m.winner == 0 else m.key_b) == "squad05" for m in history if "squad05" in (m.key_a, m.key_b) and ts - m.ts <= timedelta(days=days)]
+        recs = [r for r in engine.teams["squad05"].recs if ts.timestamp() - r.ts <= days * 86400]
+        assert len(recs) == len(won) > 3
+        assert v[f"beyond{days}"] == pytest.approx((sum(won) - sum(r.exp for r in recs)) / (len(won) + 5))
+
+
+def test_the_players_matter_and_not_only_the_team_name(history, bundle):
+    import pandas as pd
+    engine, when = replay(history, []), history[-1].ts + timedelta(days=1)
+    strong = [f"p11_{k}" for k in range(5)]
+
+    def chance(roster):
+        f, v = engine.features("squad00", "squad05", when, 3, roster, None)
+        return float(expit(bundle["predictor"].member_logits(pd.DataFrame([f]))[0].mean())), v["a"]["roster"]
+    (p_own, r_own), (p_new, r_new) = chance(None), chance(strong)
+    assert r_new > r_own + 50 and p_new > p_own
+
+
+def test_a_result_published_late_is_filed_under_its_own_date(history):
+    late = copy.deepcopy(history[-40])
+    late.ids = {"valve_vrs": f"{history[-5].ts:%Y_%m_%d}:1"}
+    engine = replay([*history[:-40], late, *history[-39:]], [])
+    recs = engine.teams[late.key_a].recs
+    assert late.uid in [r.uid for r in recs] and [r.ts for r in recs] == sorted(r.ts for r in recs)

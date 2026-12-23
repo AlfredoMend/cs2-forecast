@@ -27,11 +27,11 @@ GAP = pd.Timedelta(days=2)  # between training and evaluation rows, so that no m
 GROUPS = {
     "Opponent-adjusted strength": ["d_shape", "d_class", "d_elo", "d_elo_fast", "d_elo_slow", "d_margin_elo", "d_glicko", "d_opp_strength",
                                    "d_vs_top", "d_log_n", "d_rd", "d_win_rate"],
-    "Recent form": ["d_form5", "d_form10", "d_form20", "d_resid10", "d_resid_ew", "d_trend", "d_consistency", "d_round_ew"],
+    "Recent form": ["d_beyond30", "d_beyond90"],
     "Map pool": ["d_map_series"],
     "Player performance": ["d_player_elo", "d_p_rating", "d_p_star", "d_p_weak", "d_p_form", "d_p_adr", "d_p_kast"],
     "Valve ranking": ["d_vrs_points", "d_vrs_rank"],
-    "Roster stability": ["d_together", "d_new_faces"],
+    "Current roster": ["d_roster", "d_together", "d_new_faces"],
     "Schedule and rest": ["d_inactive_days", "d_rest_days", "d_load7", "d_load30"],
     "Head-to-head": ["d_h2h"],
 }
@@ -169,7 +169,7 @@ def train() -> dict:
         "candidates": table, "test_slices": slices(test, p_test), "test_calibration": calibration(test.y, p_test),
         "validation_calibration": calibration(val.y, p_val), "test_categories": by_category(test.y, p_test),
         "validation_categories": by_category(val.y, p_val), "ablation": sorted(ablation, key=lambda r: -r["log_loss_increase"]),
-        "confidence_levels": conf, "history_matches": len(matches), "test_predictions": shown}
+        "confidence_levels": conf, "history_matches": len(matches), "test_predictions": shown, "features": FEATURES}
     settings.model_dir.mkdir(parents=True, exist_ok=True)
     path = settings.model_dir / f"{version}.joblib"
     joblib.dump({"predictor": Predictor(chosen, members, temperature, explainer, {"version": version, "features": FEATURES}),
@@ -179,7 +179,8 @@ def train() -> dict:
     result = next(r for r in table if r["model"] == chosen)
     sound = result["test"]["log_loss"] < math.log(2) and result["test_vs_elo"]["low"] <= 0
     with db.session_scope() as s:
-        activate = sound or s.scalar(select(db.ModelVersion.version).where(db.ModelVersion.is_active)) is None
+        current = s.scalar(select(db.ModelVersion.report).where(db.ModelVersion.is_active))
+        activate = sound or current is None or current.get("features") != FEATURES  # a model for other inputs cannot be used
         if activate:
             s.execute(update(db.ModelVersion).values(is_active=False))
         s.add(db.ModelVersion(version=version, created_at=created, algorithm=chosen, is_active=activate, train_start=d.ts.min().to_pydatetime(),
