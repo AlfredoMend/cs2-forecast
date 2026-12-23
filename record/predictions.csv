@@ -1,0 +1,13 @@
+prediction_id,predicted_at,start,team_a,team_b,event,best_of,prob_a,low,high,confidence,model,winner
+1,2026-12-23T08:35:41.453369Z,2026-12-23T09:00:00Z,Fire Flux Esports,NAVI Junior,European Pro League,5,0.4757,0.4124,0.5398,Medium,20261223-083521-logistic_regression,
+2,2026-12-23T08:35:41.456832Z,2026-12-23T09:00:00Z,The Chosen Few,Fortress,United21,3,0.4404,0.3546,0.5298,Medium,20261223-083521-logistic_regression,
+5,2026-12-23T08:35:41.460094Z,2026-12-24T09:00:00Z,Bad Beavers,KOMANDA,United21,3,0.3713,0.2321,0.5358,Low,20261223-083521-logistic_regression,
+7,2026-12-23T08:35:41.463482Z,2026-12-24T11:30:00Z,Passion Academy,Esport Academy Copenhagen,United21,3,0.1947,0.1478,0.2521,Medium,20261223-083521-logistic_regression,
+8,2026-12-23T08:35:41.467073Z,2026-12-25T12:00:00Z,WW Team,LUNTIKI,CyberClash,3,0.3142,0.2347,0.4063,Medium,20261223-083521-logistic_regression,
+9,2026-12-23T08:35:41.470504Z,2026-12-25T15:00:00Z,Team Nemesis,Young27,CyberClash,3,0.793,0.6958,0.8651,Low,20261223-083521-logistic_regression,
+10,2026-12-23T08:47:18.324174Z,2026-12-23T09:00:00Z,Fire Flux Esports,NAVI Junior,European Pro League,5,0.4757,0.4124,0.5398,Medium,20261223-084713-logistic_regression,
+11,2026-12-23T08:47:18.327622Z,2026-12-23T09:00:00Z,The Chosen Few,Fortress,United21,3,0.4404,0.3546,0.5299,Medium,20261223-084713-logistic_regression,
+12,2026-12-23T08:47:18.330923Z,2026-12-24T09:00:00Z,Bad Beavers,KOMANDA,United21,3,0.3713,0.2321,0.5358,Low,20261223-084713-logistic_regression,
+13,2026-12-23T08:47:18.334382Z,2026-12-24T11:30:00Z,Passion Academy,Esport Academy Copenhagen,United21,3,0.1947,0.1478,0.2521,Medium,20261223-084713-logistic_regression,
+14,2026-12-23T08:47:18.337931Z,2026-12-25T12:00:00Z,WW Team,LUNTIKI,CyberClash,3,0.3142,0.2347,0.4063,Medium,20261223-084713-logistic_regression,
+15,2026-12-23T08:47:18.341356Z,2026-12-25T15:00:00Z,Team Nemesis,Young27,CyberClash,3,0.793,0.6958,0.8651,Low,20261223-084713-logistic_regression,
