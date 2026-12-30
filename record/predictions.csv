@@ -44,7 +44,8 @@ prediction_id,predicted_at,start,team_a,team_b,event,best_of,prob_a,low,high,con
 54,2026-12-27T15:43:58.839569Z,2026-12-28T09:00:00Z,KOMANDA,Esport Academy Copenhagen,United21,3,0.4925,0.3826,0.6032,Low,20261223-232249-logistic_regression,KOMANDA
 55,2026-12-28T12:45:49.654045Z,2026-12-29T03:00:00Z,5star,Lynn Vision,VOID Masters,3,0.3262,0.2641,0.3951,High,20261223-232249-logistic_regression,5star
 56,2026-12-28T12:45:50.053607Z,2026-12-29T05:00:00Z,Morningstar,Wept Xyloid Melancholy,VOID Masters,3,0.4001,0.2922,0.5187,Low,20261223-232249-logistic_regression,Wept Xyloid Melancholy
-57,2026-12-29T13:07:52.160925Z,2026-12-29T14:00:00Z,NEXT,Esport Academy Copenhagen,United21,3,0.0411,0.0224,0.0744,Low,20261223-232249-logistic_regression,
-58,2026-12-29T13:07:52.167886Z,2026-12-29T16:30:00Z,KOMANDA,Fortress,United21,3,0.7411,0.6448,0.8186,Low,20261223-232249-logistic_regression,
-59,2026-12-29T13:07:52.173938Z,2026-12-30T03:00:00Z,Lynn Vision,Wept Xyloid Melancholy,VOID Masters,3,0.6154,0.5131,0.7084,Low,20261223-232249-logistic_regression,
+57,2026-12-29T13:07:52.160925Z,2026-12-29T14:00:00Z,NEXT,Esport Academy Copenhagen,United21,3,0.0411,0.0224,0.0744,Low,20261223-232249-logistic_regression,Esport Academy Copenhagen
+58,2026-12-29T13:07:52.167886Z,2026-12-29T16:30:00Z,KOMANDA,Fortress,United21,3,0.7411,0.6448,0.8186,Low,20261223-232249-logistic_regression,KOMANDA
+59,2026-12-29T13:07:52.173938Z,2026-12-30T03:00:00Z,Lynn Vision,Wept Xyloid Melancholy,VOID Masters,3,0.6154,0.5131,0.7084,Low,20261223-232249-logistic_regression,Lynn Vision
 63,2026-12-29T13:07:52.179501Z,2026-12-30T16:30:00Z,OldMix,TheChampionGG,United21,3,0.7098,0.581,0.8118,Low,20261223-232249-logistic_regression,
+67,2026-12-30T16:40:29.741662Z,2027-01-02T16:00:00Z,fnatic,Johnny Speeds,RES Showdown,3,0.8358,0.8015,0.8652,High,20261223-232249-logistic_regression,
