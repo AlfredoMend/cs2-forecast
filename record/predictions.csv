@@ -47,5 +47,20 @@ prediction_id,predicted_at,start,team_a,team_b,event,best_of,prob_a,low,high,con
 57,2026-12-29T13:07:52.160925Z,2026-12-29T14:00:00Z,NEXT,Esport Academy Copenhagen,United21,3,0.0411,0.0224,0.0744,Low,20261223-232249-logistic_regression,Esport Academy Copenhagen
 58,2026-12-29T13:07:52.167886Z,2026-12-29T16:30:00Z,KOMANDA,Fortress,United21,3,0.7411,0.6448,0.8186,Low,20261223-232249-logistic_regression,KOMANDA
 59,2026-12-29T13:07:52.173938Z,2026-12-30T03:00:00Z,Lynn Vision,Wept Xyloid Melancholy,VOID Masters,3,0.6154,0.5131,0.7084,Low,20261223-232249-logistic_regression,Lynn Vision
-63,2026-12-29T13:07:52.179501Z,2026-12-30T16:30:00Z,OldMix,TheChampionGG,United21,3,0.7098,0.581,0.8118,Low,20261223-232249-logistic_regression,
+63,2026-12-29T13:07:52.179501Z,2026-12-30T16:30:00Z,OldMix,TheChampionGG,United21,3,0.7098,0.581,0.8118,Low,20261223-232249-logistic_regression,TheChampionGG
 67,2026-12-30T16:40:29.741662Z,2027-01-02T16:00:00Z,fnatic,Johnny Speeds,RES Showdown,3,0.8358,0.8015,0.8652,High,20261223-232249-logistic_regression,
+68,2026-12-30T22:31:11.043899Z,2027-01-02T05:00:00Z,Chinggis Warriors,Avengers,Asian Champions League,3,0.4246,0.3044,0.5544,Low,20261223-232249-logistic_regression,
+69,2026-12-30T22:31:11.048744Z,2027-01-02T07:00:00Z,5star,The Huns Esports,Asian Champions League,3,0.6412,0.5697,0.707,High,20261223-232249-logistic_regression,
+71,2026-12-30T22:31:11.053245Z,2027-01-02T11:00:00Z,NEXVOID,Morningstar,Asian Champions League,3,0.7149,0.6377,0.7814,Medium,20261223-232249-logistic_regression,
+72,2026-12-30T22:31:11.057770Z,2027-01-02T18:00:00Z,ShindeN,tao toma,RES Showdown,3,0.7204,0.5728,0.832,Low,20261223-232249-logistic_regression,
+73,2026-12-30T22:31:11.062605Z,2027-01-02T19:00:00Z,Virtus.pro,LUNTIKI,RES Showdown,3,0.5835,0.4891,0.6721,Medium,20261223-232249-logistic_regression,
+75,2026-12-31T03:02:36.273660Z,2027-01-02T16:00:00Z,fnatic,Johnny Speeds,RES Showdown,3,0.8359,0.797,0.8686,High,20261231-030227-logistic_regression,
+76,2026-12-31T03:02:36.284133Z,2027-01-02T05:00:00Z,Chinggis Warriors,Avengers,Asian Champions League,3,0.4244,0.3084,0.5494,Low,20261231-030227-logistic_regression,
+77,2026-12-31T03:02:36.294946Z,2027-01-02T07:00:00Z,5star,The Huns Esports,Asian Champions League,3,0.6424,0.5723,0.7068,High,20261231-030227-logistic_regression,
+78,2026-12-31T03:02:36.305244Z,2027-01-02T11:00:00Z,NEXVOID,Morningstar,Asian Champions League,3,0.7147,0.6375,0.7811,Medium,20261231-030227-logistic_regression,
+79,2026-12-31T03:02:36.315522Z,2027-01-02T18:00:00Z,ShindeN,tao toma,RES Showdown,3,0.7185,0.5789,0.8258,Low,20261231-030227-logistic_regression,
+80,2026-12-31T03:02:36.326225Z,2027-01-02T19:00:00Z,Virtus.pro,LUNTIKI,RES Showdown,3,0.5827,0.4908,0.6691,Medium,20261231-030227-logistic_regression,
+82,2026-12-31T10:35:10.801902Z,2027-01-03T09:00:00Z,WRAITH PCIFIC,Bad Beavers,United21,3,0.7937,0.708,0.8592,Low,20261231-030227-logistic_regression,
+83,2026-12-31T18:14:22.451281Z,2027-01-03T11:30:00Z,Esport Academy Copenhagen,KOMANDA,United21,3,0.4573,0.3581,0.56,Low,20261231-030227-logistic_regression,
+84,2026-12-31T18:14:22.458072Z,2027-01-03T14:00:00Z,TOOBISIE,Passion Academy,United21,3,0.8643,0.8184,0.9,Medium,20261231-030227-logistic_regression,
+85,2026-12-31T18:14:22.464410Z,2027-01-03T16:30:00Z,WIMOK,TheChampionGG,United21,3,0.4184,0.2772,0.5744,Low,20261231-030227-logistic_regression,
