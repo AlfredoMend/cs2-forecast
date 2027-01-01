@@ -64,3 +64,5 @@ prediction_id,predicted_at,start,team_a,team_b,event,best_of,prob_a,low,high,con
 83,2026-12-31T18:14:22.451281Z,2027-01-03T11:30:00Z,Esport Academy Copenhagen,KOMANDA,United21,3,0.4573,0.3581,0.56,Low,20261231-030227-logistic_regression,
 84,2026-12-31T18:14:22.458072Z,2027-01-03T14:00:00Z,TOOBISIE,Passion Academy,United21,3,0.8643,0.8184,0.9,Medium,20261231-030227-logistic_regression,
 85,2026-12-31T18:14:22.464410Z,2027-01-03T16:30:00Z,WIMOK,TheChampionGG,United21,3,0.4184,0.2772,0.5744,Low,20261231-030227-logistic_regression,
+86,2027-01-01T12:48:05.331465Z,2027-01-04T11:30:00Z,WRAITH PCIFIC,Fortress,European Pro League,3,0.8723,0.8331,0.9033,Medium,20261231-030227-logistic_regression,
+87,2027-01-01T20:36:15.225402Z,2027-01-04T14:00:00Z,Invicta,NAVI Junior,European Pro League,3,0.2308,0.1682,0.3081,Low,20261231-030227-logistic_regression,
